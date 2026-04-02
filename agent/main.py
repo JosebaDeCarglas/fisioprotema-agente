@@ -62,41 +62,56 @@ async def webhook_verificacion(request: Request):
     return {"status": "ok"}
 
 
+async def _procesar_webhook(request: Request):
+    """Lógica común para procesar mensajes entrantes."""
+    mensajes = await proveedor.parsear_webhook(request)
+
+    for msg in mensajes:
+        # Ignorar mensajes propios o vacíos
+        if msg.es_propio or not msg.texto:
+            continue
+
+        logger.info(f"Mensaje de {msg.telefono}: {msg.texto}")
+
+        # Obtener historial ANTES de guardar el mensaje actual
+        historial = await obtener_historial(msg.telefono)
+
+        # Generar respuesta con Claude
+        respuesta = await generar_respuesta(msg.texto, historial)
+
+        # Guardar mensaje del usuario Y respuesta del agente en memoria
+        await guardar_mensaje(msg.telefono, "user", msg.texto)
+        await guardar_mensaje(msg.telefono, "assistant", respuesta)
+
+        # Enviar respuesta por WhatsApp via el proveedor
+        await proveedor.enviar_mensaje(msg.telefono, respuesta)
+
+        logger.info(f"Respuesta a {msg.telefono}: {respuesta}")
+
+    return {"status": "ok"}
+
+
 @app.post("/webhook")
 async def webhook_handler(request: Request):
-    """
-    Recibe mensajes de WhatsApp via el proveedor configurado.
-    Procesa el mensaje, genera respuesta con Claude y la envía de vuelta.
-    """
+    """Webhook raíz — compatibilidad general."""
     try:
-        # Parsear webhook — el proveedor normaliza el formato
-        mensajes = await proveedor.parsear_webhook(request)
-
-        for msg in mensajes:
-            # Ignorar mensajes propios o vacíos
-            if msg.es_propio or not msg.texto:
-                continue
-
-            logger.info(f"Mensaje de {msg.telefono}: {msg.texto}")
-
-            # Obtener historial ANTES de guardar el mensaje actual
-            # (brain.py agrega el mensaje actual, evitando duplicados)
-            historial = await obtener_historial(msg.telefono)
-
-            # Generar respuesta con Claude
-            respuesta = await generar_respuesta(msg.texto, historial)
-
-            # Guardar mensaje del usuario Y respuesta del agente en memoria
-            await guardar_mensaje(msg.telefono, "user", msg.texto)
-            await guardar_mensaje(msg.telefono, "assistant", respuesta)
-
-            # Enviar respuesta por WhatsApp via el proveedor
-            await proveedor.enviar_mensaje(msg.telefono, respuesta)
-
-            logger.info(f"Respuesta a {msg.telefono}: {respuesta}")
-
-        return {"status": "ok"}
-
+        return await _procesar_webhook(request)
     except Exception as e:
         logger.error(f"Error en webhook: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/webhook/messages")
+async def webhook_messages(request: Request):
+    """Webhook para mensajes de Whapi.cloud (ruta específica que usa Whapi)."""
+    try:
+        return await _procesar_webhook(request)
+    except Exception as e:
+        logger.error(f"Error en webhook/messages: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/webhook/statuses")
+async def webhook_statuses(request: Request):
+    """Webhook para estados de Whapi.cloud (leído, enviado, etc.) — se ignora."""
+    return {"status": "ok"}
