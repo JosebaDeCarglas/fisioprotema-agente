@@ -1,0 +1,16 @@
+# Configuración del negocio — Generado por AgentKit
+negocio:
+  nombre: "Fisioprotema"
+  descripcion: "Clínica fisiodeportiva, psicológica y de rehabilitación. Ofrece servicios de fisioterapia deportiva, rehabilitación física y atención psicológica para pacientes que buscan recuperarse de lesiones, mejorar su rendimiento deportivo o cuidar su salud mental."
+  horario: "Lunes a Viernes de 10:00am a 1:00pm y de 4:00pm a 8:30pm"
+
+agente:
+  nombre: "FisioProtema"
+  tono: "Profesional y formal"
+  casos_de_uso:
+    - "Responder preguntas frecuentes sobre servicios y tratamientos"
+    - "Agendar citas y reservaciones"
+
+metadata:
+  creado: "2026-03-31"
+  version: "1.0"
